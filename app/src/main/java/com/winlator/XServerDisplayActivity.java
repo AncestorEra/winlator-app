@@ -345,6 +345,28 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
     }
 
+    // Hiding the screen ends the Windows session, so switch to Picture in Picture instead.
+    @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        if (android.os.Build.VERSION.SDK_INT >= 31 && screenInfo != null) {
+            setPictureInPictureParams(new PictureInPictureParams.Builder()
+                    .setAspectRatio(screenInfo.aspectRatio())
+                    .setAutoEnterEnabled(true)
+                    .build());
+        }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (android.os.Build.VERSION.SDK_INT < 31 && screenInfo != null) {
+            enterPictureInPictureMode(new PictureInPictureParams.Builder()
+                    .setAspectRatio(screenInfo.aspectRatio())
+                    .build());
+        }
+    }
+
     @Override
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
