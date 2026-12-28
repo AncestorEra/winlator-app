@@ -47,6 +47,15 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private SharedPreferences preferences;
     private Fragment currentFragment;
 
+    // While a session runs, tapping the app icon goes back to it in full screen.
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (com.winlator.services.ForegroundService.isSessionActive()) {
+            startActivity(new Intent(this, XServerDisplayActivity.class));
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         AppUtils.setActivityTheme(this);
