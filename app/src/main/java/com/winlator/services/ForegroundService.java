@@ -53,7 +53,7 @@ public class ForegroundService extends Service {
     private Handler screenReceiverHandler;
 
     private static volatile SharedPreferences prefs;
-    private static final String PREF_USE_WAKELOCK = "enable_background_wakelock";
+    private android.net.wifi.WifiManager.WifiLock wifiLock;
 
     private NotificationUtils notificationUtils;
     private int notificationId = -1;
@@ -64,12 +64,8 @@ public class ForegroundService extends Service {
         if (ctx == null) return;
         prefs = PreferenceManager.getDefaultSharedPreferences(ctx.getApplicationContext());
         if (prefs != null) {
-            if (!prefs.getBoolean("enable_background_protection", false)) {
-                Log.i(TAG, "startSession called with background protection disabled; ignoring");
-                return;
             }
-        }
-        else {
+        if (prefs == null) {
             Log.w(TAG, "startSession called with null SharedPreferences; aborting protection");
             return;
         }
@@ -207,6 +203,12 @@ public class ForegroundService extends Service {
             wakeLock.setReferenceCounted(false);
         }
 
+        android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        if (wm != null) {
+            wifiLock = wm.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Winlator:Wifi");
+            wifiLock.setReferenceCounted(false);
+        }
+
         instance = this;
 
         // Seed initial state from current lifecycle rather than assuming foreground.
@@ -273,6 +275,10 @@ public class ForegroundService extends Service {
 
     private void ensureForeground() {
         boolean containerActive = sessionActive.get();
+        if (containerActive) {
+            acquireWakeLock();
+            if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
+        }
 
         // Determine target activity: Game screen if active, else Main menu
         Class<?> targetActivity = containerActive ? XServerDisplayActivity.class : MainActivity.class;
@@ -343,7 +349,7 @@ public class ForegroundService extends Service {
         serviceRunning.set(false);
         isSessionInBackground = false;
 
-        releaseWakeLock();
+        forceReleaseLocks();
 
         androidx.lifecycle.ProcessLifecycleOwner.get()
                 .getLifecycle()
@@ -383,8 +389,6 @@ public class ForegroundService extends Service {
 
     private void acquireWakeLock() {
         if (wakeLock == null) return;
-        if (prefs == null) return;
-        if (!prefs.getBoolean(PREF_USE_WAKELOCK, false)) return;
         if (!wakeLock.isHeld()) {
             wakeLock.acquire();
             Log.d(TAG, "WakeLock acquired");
@@ -392,6 +396,13 @@ public class ForegroundService extends Service {
     }
 
     private void releaseWakeLock() {
+        // Keep CPU and Wi-Fi awake for as long as a session is running.
+        if (sessionActive.get()) return;
+        forceReleaseLocks();
+    }
+
+    private void forceReleaseLocks() {
+        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         if (wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();
             Log.d(TAG, "WakeLock released");
