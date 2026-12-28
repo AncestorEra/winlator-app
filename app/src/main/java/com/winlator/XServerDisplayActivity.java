@@ -145,6 +145,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         AppUtils.keepScreenOn(this);
         setContentView(R.layout.xserver_display_activity);
         ForegroundService.startSession(this);
+        requestBatteryExemption();
 
         final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
         preferences = PreferenceManager.getDefaultSharedPreferences(this);
@@ -277,6 +278,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         });
     }
 
+    private void requestBatteryExemption() {
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        if (pm == null || pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        }
+        catch (android.content.ActivityNotFoundException e) {}
+    }
+
     @Override
     protected void attachBaseContext(Context newBase) {
         super.attachBaseContext(LocaleHelper.setSystemLocale(newBase));
@@ -328,7 +339,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         ForegroundService.onPauseSession(this);
         super.onPause();
         if (environment != null && !isInPictureInPictureMode()) {
-            environment.onPause();
+            // Never suspend (SIGSTOP) Wine: quotes and orders must stay live.
+            // Only screen rendering is paused.
             xServerView.onPause();
         }
     }
