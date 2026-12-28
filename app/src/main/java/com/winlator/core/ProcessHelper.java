@@ -71,7 +71,22 @@ public abstract class ProcessHelper {
         int pid = -1;
         try {
             ProcessBuilder processBuilder = (new ProcessBuilder(splitCommand(command))).directory(workingDir);
-            if (debugCallbacks.isEmpty()) processBuilder.redirectOutput(new File("/dev/null")).redirectErrorStream(true);
+            // Diagnostic: keep the main guest process output and exit status in Downloads.
+            final File log = new File(android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_DOWNLOADS), "winlator-guest.log");
+            if (debugCallbacks.isEmpty()) {
+                File output = new File("/dev/null");
+                if (terminationCallback != null) {
+                    try (java.io.FileWriter w = new java.io.FileWriter(log, false)) {
+                        w.write("started " + new java.util.Date() + "\n");
+                        output = log;
+                    }
+                    catch (IOException e) {
+                        android.util.Log.e("WinlatorExit", "cannot write log", e);
+                    }
+                }
+                processBuilder.redirectOutput(ProcessBuilder.Redirect.appendTo(output)).redirectErrorStream(true);
+            }
 
             Map<String, String> environment = processBuilder.environment();
             for (String name : envVars) environment.put(name, envVars.get(name));
@@ -87,7 +102,15 @@ public abstract class ProcessHelper {
                 createDebugThread(process.getErrorStream());
             }
 
-            if (terminationCallback != null) createWaitForThread(process, terminationCallback);
+            if (terminationCallback != null) createWaitForThread(process, (status) -> {
+                String line = "guest exited, status=" + status + " at " + new java.util.Date();
+                android.util.Log.e("WinlatorExit", line);
+                try (java.io.FileWriter w = new java.io.FileWriter(log, true)) {
+                    w.write(line + "\n");
+                }
+                catch (IOException e) {}
+                terminationCallback.call(status);
+            });
         }
         catch (Exception e) {}
         return pid;
