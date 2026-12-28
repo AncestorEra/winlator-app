@@ -568,7 +568,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         guestProgramLauncherComponent.setEnvVars(envVars);
-        guestProgramLauncherComponent.setTerminationCallback((status) -> exit());
+        guestProgramLauncherComponent.setTerminationCallback((status) -> runOnUiThread(() ->
+            android.widget.Toast.makeText(this, "Windows session ended (status " + status + "). Use Exit to restart.", android.widget.Toast.LENGTH_LONG).show()));
         environment.addComponent(guestProgramLauncherComponent);
 
         if (isGenerateWineprefix()) {
