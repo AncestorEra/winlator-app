@@ -51,7 +51,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     @Override
     protected void onResume() {
         super.onResume();
-        if (com.winlator.services.ForegroundService.isSessionActive()) {
+        if (Intent.ACTION_MAIN.equals(getIntent().getAction()) && com.winlator.services.ForegroundService.isSessionActive()) {
             startActivity(new Intent(this, XServerDisplayActivity.class));
         }
     }
